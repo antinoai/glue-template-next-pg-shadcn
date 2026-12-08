@@ -7,7 +7,7 @@ The starter repository Glue uses for **greenfield** projects: products that star
 ## How Glue uses this template
 
 1. **Plan.** In Glue, someone describes the product. Glue's spec agent drafts use cases, stories (with Given/When/Then acceptance criteria) and a data model; people review and approve it as plan version 1.
-2. **Scaffold.** Glue calls GitHub's `POST /repos/{template}/generate` to create the product's repository from a tag of this template. It then pushes **one commit**, "Glue: plan v1 schema and project files", that writes:
+2. **Scaffold.** Glue calls GitHub's `POST /repos/{template}/generate` to create the product's repository from this template. That API always copies the default branch (`main`), so `main` must stay at the released tag. Glue then pushes **one commit**, "Glue: plan v1 schema and project files", that writes:
 
    | Path                         | Contents                                                                                                                      |
    | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -58,6 +58,17 @@ See `AGENTS.md` (also loaded by `CLAUDE.md`). In short: use shadcn components, e
 
 `.mcp.json` registers Glue's MCP server as `glue`. Set `GLUE_MCP_URL` to your Glue instance (`https://<glue-host>/api/mcp`); your MCP client signs in with OAuth on first use.
 
+## Scaffold contract (for Glue's renderer)
+
+What Glue's scaffold commit must do so the generated repository keeps working with this template:
+
+- `src/db/schema.ts` must contain `export * from "./auth-schema"` (imports may come first). Without it the Auth.js tables disappear from the schema.
+- `auth_users`, `auth_accounts`, `auth_sessions` and `auth_verification_tokens` are reserved table names.
+- `drizzle/0001_plan_v1.sql` separates statements with `--> statement-breakpoint` and names constraints the way drizzle-kit does (`ALTER TABLE "t" ADD CONSTRAINT "t_col_reft_refcol_fk" FOREIGN KEY …`, `"t_col_unique"`), as `drizzle/0000_auth.sql` does.
+- `drizzle/meta/_journal.json` keeps the `0000_auth` entry and adds `{ "idx": 1, "version": "7", "when": <ms>, "tag": "0001_plan_v1", "breakpoints": true }`. `when` must be greater than the `0000_auth` entry's `when` (`1796755207809`): drizzle's migrator only applies entries newer than the last one applied.
+- `drizzle/meta/0001_snapshot.json` must describe every table after `0001` (the four `public.auth_*` tables plus the planned ones) with `"prevId"` set to the id of `drizzle/meta/0000_snapshot.json` (`259a05fb-d34e-4094-acc4-0433542cf6c6`) and column types in drizzle-kit's form (`timestamp with time zone`, `numeric(12, 2)`, ...). Without it, the next `npm run db:generate` creates every planned table again.
+- `CLAUDE.md` keeps `@AGENTS.md` on its own line. `docs/PLAN.md` replaces the placeholder. `glue.json` is new (the template has none).
+
 ## Releasing a template version
 
-Change the template, make sure CI passes, then tag it (`git tag v1.0.1`). Glue pins the tag through `GLUE_TEMPLATE_TAG`. If you change `drizzle/0000_auth.sql` or `src/db/auth-schema.ts`, Glue's scaffold renderer must be updated in the same release.
+Change the template, make sure CI passes, then tag it (`git tag v1.0.1`) and keep `main` at that tag. Glue records the tag through `GLUE_TEMPLATE_TAG`. If you change `drizzle/0000_auth.sql` or `src/db/auth-schema.ts`, Glue's scaffold renderer must be updated in the same release.
