@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "glue": {
+      "type": "http",
+      "url": "${GLUE_MCP_URL:-https://glue.example.com/api/mcp}"
+    }
+  }
+}
